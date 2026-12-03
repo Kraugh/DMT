@@ -33,6 +33,8 @@ jobs:
         run: dotnet build/verification/bin/DMT.Inventory.Tests/release/DMT.Inventory.Tests.dll
       - name: Language packs
         run: python tests/validate-language-packs.py
+      - name: Online backup with live WAL (Windows PowerShell and PowerShell)
+        run: python tests/Test-DmtOnlineBackup.py
       - name: Report display tests
         run: node tests/report-text.test.cjs
       - name: Mocked PDF24 tests (no real installation)

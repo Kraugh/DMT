@@ -33,6 +33,9 @@ Copy-Item -LiteralPath (Join-Path $repo 'LICENSE') -Destination (Join-Path $Outp
 Copy-Item -LiteralPath (Join-Path $repo 'docs\INSTALL-LOCAL.it.md') -Destination (Join-Path $OutputDirectory 'LEGGIMI.md')
 Copy-Item -LiteralPath (Join-Path $repo 'docs\STATUS.md') -Destination (Join-Path $OutputDirectory 'STATUS.md')
 Copy-Item -LiteralPath (Join-Path $repo 'scripts\Get-DmtInstallationDiagnostics.ps1') -Destination (Join-Path $OutputDirectory 'Get-DmtInstallationDiagnostics.ps1')
+Copy-Item -LiteralPath (Join-Path $repo 'scripts\Backup-DmtInstallation.ps1') -Destination (Join-Path $OutputDirectory 'Backup-DmtInstallation.ps1')
+Copy-Item -LiteralPath (Join-Path $repo 'docs\SERVER-OPERATIONS.it.md') -Destination (Join-Path $OutputDirectory 'SERVER-OPERATIONS.it.md')
+Copy-Item -LiteralPath (Join-Path $repo 'docs\WARRANTIES.it.md') -Destination (Join-Path $OutputDirectory 'WARRANTIES.it.md')
 $entries=foreach($file in Get-ChildItem -LiteralPath $OutputDirectory -File -Recurse){
  if($file.Extension -in '.sqlite','.sqlite3','.db'){throw 'Database must not be packaged with public binaries'}
  $relative=[IO.Path]::GetRelativePath($OutputDirectory,$file.FullName)

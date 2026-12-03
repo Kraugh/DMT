@@ -155,8 +155,7 @@ public partial class ManagementWindow : Window
                 try
                 {
                     var updated = LocalAdminCredential.Create(current.Username, password.Password);
-                    var temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
-                    File.WriteAllText(temporary, JsonSerializer.Serialize(updated)); File.Move(temporary, path, true);
+                    OperationsStore.AtomicWrite(path, updated);
                     password.Clear(); confirm.Clear(); dialog.DialogResult = true;
                 }
                 catch (Exception failure) { error.Text = failure.Message; }

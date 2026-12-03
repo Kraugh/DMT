@@ -47,6 +47,12 @@ Le chiamate filesystem/SMB sincrone non hanno ancora un timeout universale. Lo s
 
 ## Aggiornare un'installazione 0.2
 
+Prima dell'aggiornamento, `scripts/Backup-DmtInstallation.ps1` consente un backup online del database configurato, tramite l'API di backup SQLite di Windows. Si esegue in PowerShell elevata su Windows 10/11, senza installare Python o .NET e senza fermare il servizio. Il sorgente viene aperto in sola lettura, i commit presenti nel WAL vengono inclusi e la copia viene verificata con `integrity_check`, `foreign_key_check`, versione schema e conteggi. Non copiare il solo `.sqlite` mentre e' in uso. Riferimento: [SQLite Online Backup API](https://www.sqlite.org/backup.html).
+
+Ogni esecuzione crea una cartella nuova in `%ProgramData%\DMT\Backups\before-upgrade-*`, accessibile solo a SYSTEM e amministratori. Contiene `inventory.sqlite`, configurazione, certificati/chiavi disponibili e `backup-result.json` con SHA-256 e conteggi. Non contiene una copia dei programmi installati (questa e' creata dall'aggiornamento). Non modificare le impostazioni durante la copia; le altre acquisizioni possono proseguire. Un errore lascia una copia esplicitamente non verificata con `backup-failed.json`. Non viene mai sovrascritto un backup precedente. La copia contiene dati e segreti aziendali: non pubblicarla su GitHub e conservarne una copia privata fuori dal PC prima di interventi importanti.
+
+Il test automatico verifica la parte SQLite con un WAL sintetico aperto, sia in Windows PowerShell 5.1 sia in PowerShell 7: include i commit nel WAL senza cambiare bytes del database sorgente/WAL ne' lo schema. La verifica dei permessi e la copia dell'installazione reale restano da confermare sul pilota.
+
 1. Scaricare il pacchetto ufficiale, verificarne SHA-256 ed estrarlo in una nuova cartella locale. I candidati non sono ancora firmati.
 2. Attendere la fine dell'acquisizione e chiudere la finestra **Gestisci DMT** installata, così i suoi file possono essere aggiornati. Conservare i dati e la configurazione esistenti.
 3. Avviare il nuovo `DMT-Setup.exe` e scegliere **Aggiorna installazione**. Non ripetere la prima installazione sopra quella esistente.
