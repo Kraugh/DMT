@@ -90,6 +90,8 @@ try
     MaintenanceReviewTests.Run(Check);
     SoftwareExportTests.Run(Check);
     AcquisitionWorkflowTests.Run(folder, Check);
+    OperationsTests.Run(folder, Check);
+    WarrantyTests.Run(folder, Check);
     ConflictCleanupTests.Run(folder, Check);
     Check(store.Maintenance("one").Count == 1 && store.Maintenance("not-this-tenant").Count == 0, "maintenance_current_tenant_scope");
     Check(store.Maintenance("one", "unknown-asset").Count == 0, "maintenance_unknown_asset");

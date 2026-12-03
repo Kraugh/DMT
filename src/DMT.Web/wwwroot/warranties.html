@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DMT</title><link rel="icon" href="/favicon.ico"><link rel="stylesheet" href="/app.css"><script src="/warranties.js" defer></script></head>
+<body class="admin-page warranty-page"><main>
+<header><div><p>DMT</p><h1 data-i18n="warranty.title"></h1></div><div class="header-actions"><a href="/" class="button" data-i18n="web.computers"></a><select id="language" aria-label="Language"></select><button id="refresh" class="button" data-i18n="web.refresh"></button></div></header>
+<p data-i18n="warranty.intro"></p><p class="review-notice" data-i18n="warranty.scope"></p>
+<div id="feedback" role="status" aria-live="polite"></div>
+<section class="metrics" id="summary" aria-label="Warranty"></section>
+<section class="panel"><div class="panel-heading"><h2 data-i18n="warranty.devices"></h2><div class="export-actions"><a href="/api/warranties.csv" class="button" data-i18n="warranty.export"></a><a href="/api/warranty-tags.csv" class="button" data-i18n="warranty.tags"></a></div></div>
+<div class="filters"><label><span data-i18n="web.computerSearch"></span><input id="search" type="search"></label><label><span data-i18n="warranty.status"></span><select id="filter"></select></label><label><span data-i18n="warranty.decision"></span><select id="decision-filter"></select></label></div>
+<p id="count" class="muted"></p><div class="table-wrap"><table><thead id="head"></thead><tbody id="rows"></tbody></table></div></section>
+<section id="details" class="panel" hidden><div class="panel-heading"><h2 id="device-title"></h2><button id="close" class="button" data-i18n="web.close"></button></div>
+<p id="detail-status"></p><div id="coverages"></div><p id="evidence" class="muted"></p><a id="dell-link" class="button" target="_blank" rel="noopener noreferrer" data-i18n="warranty.dellLink"></a>
+<form id="decision-form" hidden><label><span data-i18n="warranty.decision"></span><select id="decision"></select></label><button class="button" data-i18n="warranty.saveDecision"></button></form>
+<form id="observation" hidden><h3 data-i18n="warranty.record"></h3><p class="review-notice" data-i18n="warranty.completeSet"></p>
+<div class="filters"><label><span data-i18n="warranty.source"></span><input id="source" required maxlength="1000"></label><label><span data-i18n="warranty.verified"></span><input id="verified" type="date" required></label></div>
+<label><input id="no-coverage" type="checkbox"><span data-i18n="warranty.noCoverage"></span></label>
+<div id="coverage-inputs"></div><button id="add-coverage" type="button" class="button" data-i18n="warranty.addCoverage"></button><button class="button primary" data-i18n="warranty.save"></button></form>
+<h3 data-i18n="web.history"></h3><div id="history"></div></section>
+<section id="import-panel" class="panel" hidden><h2 data-i18n="warranty.import"></h2><p data-i18n="warranty.importHint"></p><input id="import-file" type="file" accept=".json,application/json"><button id="import" class="button" data-i18n="warranty.import"></button></section>
+<p class="muted" data-i18n="warranty.readOnly" id="read-only"></p>
+</main></body></html>

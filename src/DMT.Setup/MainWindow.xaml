@@ -478,11 +478,12 @@
 
                     <Grid Grid.Row="2" Margin="0,22,0,0">
                         <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <Button Style="{StaticResource SecondaryButton}" Content="{Binding [manage.open]}" Click="Manage_Click" Margin="0,0,12,0"/>
+                            <Button x:Name="UpgradeButton" Style="{StaticResource SecondaryButton}" Content="{Binding [admin.upgradeInstalled]}" Click="Upgrade_Click" Margin="0,0,12,0" Visibility="Collapsed"/>
                             <Button x:Name="BackButton" Style="{StaticResource SecondaryButton}" Content="{Binding [setup.network.back]}" Click="Back_Click" Visibility="Collapsed" Margin="0,0,12,0"/>
                             <TextBlock x:Name="SetupVersionText" Foreground="{StaticResource InkSoftBrush}" VerticalAlignment="Center" FontSize="12" />
-                        </StackPanel>
+                        </WrapPanel>
                         <Button x:Name="BeginButton" Grid.Column="1" Style="{StaticResource PrimaryButton}" Click="Begin_Click">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock x:Name="BeginButtonText" Text="{Binding [setup.welcome.begin]}" Foreground="White" FontSize="17" FontWeight="SemiBold" />

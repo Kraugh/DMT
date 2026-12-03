@@ -15,7 +15,7 @@ internal sealed class ArchiveEvidence : IDisposable
         connection = new(new SqliteConnectionStringBuilder { DataSource = Path.GetFullPath(database), Mode = SqliteOpenMode.ReadOnly, Pooling = false }.ToString());
         connection.Open();
         using var command = connection.CreateCommand(); command.CommandText = "PRAGMA query_only=ON; PRAGMA user_version";
-        if (Convert.ToInt32(command.ExecuteScalar()) != 1) { connection.Dispose(); throw new InvalidDataException("unsupported_database_version"); }
+        if (Convert.ToInt32(command.ExecuteScalar()) is not (1 or 2)) { connection.Dispose(); throw new InvalidDataException("unsupported_database_version"); }
     }
     public string Verify(string id, string expectedHash)
     {

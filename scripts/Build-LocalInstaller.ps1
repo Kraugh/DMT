@@ -24,6 +24,9 @@ if($LASTEXITCODE -ne 0){throw 'Setup publish failed'}
 $service=Join-Path $OutputDirectory 'payload\service';New-Item -ItemType Directory -Path $service -Force|Out-Null
 dotnet publish (Join-Path $repo 'src\DMT.Web') -c Release -r win-x64 --self-contained true -p:DebugType=none -p:DebugSymbols=false -o $service --artifacts-path (Join-Path $repo 'build\installer-publish-artifacts')
 if($LASTEXITCODE -ne 0){throw 'Web publish failed'}
+$worker=Join-Path $OutputDirectory 'payload\worker';New-Item -ItemType Directory -Path $worker -Force|Out-Null
+dotnet publish (Join-Path $repo 'src\DMT.Acquisition') -c Release -r win-x64 --self-contained true -p:DebugType=none -p:DebugSymbols=false -o $worker --artifacts-path (Join-Path $repo 'build\installer-publish-artifacts')
+if($LASTEXITCODE -ne 0){throw 'Acquisition service publish failed'}
 Expand-Archive -LiteralPath $archive -DestinationPath (Join-Path $service 'caddy-release')
 Copy-Item -LiteralPath (Join-Path $service 'caddy-release\caddy.exe') -Destination (Join-Path $service 'caddy.exe')
 Copy-Item -LiteralPath (Join-Path $repo 'LICENSE') -Destination (Join-Path $OutputDirectory 'LICENSE-DMT.txt')
@@ -33,7 +36,7 @@ Copy-Item -LiteralPath (Join-Path $repo 'scripts\Get-DmtInstallationDiagnostics.
 $entries=foreach($file in Get-ChildItem -LiteralPath $OutputDirectory -File -Recurse){
  if($file.Extension -in '.sqlite','.sqlite3','.db'){throw 'Database must not be packaged with public binaries'}
  $relative=[IO.Path]::GetRelativePath($OutputDirectory,$file.FullName)
- $destination=if($relative.StartsWith('payload\service\')){'Service\'+$relative.Substring('payload\service\'.Length)}else{'Manager\'+$relative}
+ $destination=if($relative.StartsWith('payload\service\')){'Service\'+$relative.Substring('payload\service\'.Length)}elseif($relative.StartsWith('payload\worker\')){'Worker\'+$relative.Substring('payload\worker\'.Length)}else{'Manager\'+$relative}
  [pscustomobject]@{Source=$relative;Destination=$destination;Sha256=(Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash}
 }
 $entries|ConvertTo-Json -Depth 3|Set-Content -LiteralPath (Join-Path $OutputDirectory 'payload-manifest.json') -Encoding utf8

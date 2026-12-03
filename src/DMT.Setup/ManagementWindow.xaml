@@ -3,7 +3,15 @@
  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
  Title="{Binding [manage.title]}" Width="850" Height="690" MinWidth="740" MinHeight="620"
  WindowStartupLocation="CenterScreen" Background="#FFF4EE">
- <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Margin="28">
+ <DockPanel Margin="28">
+ <Border DockPanel.Dock="Top" Background="#FFF2D9" Padding="14" CornerRadius="12" Margin="0,0,0,12"><StackPanel>
+  <TextBlock x:Name="AcquisitionStatusText" TextWrapping="Wrap" FontWeight="SemiBold"/>
+  <TextBlock x:Name="WorkerIdentityText" TextWrapping="Wrap" Margin="0,4,0,0"/>
+  <TextBlock x:Name="OperationText" TextWrapping="Wrap" FontWeight="SemiBold"/>
+  <TextBox x:Name="ResultBox" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" MaxHeight="150" Margin="0,8,0,0"/>
+  <TextBox x:Name="AcquisitionResultBox" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" MaxHeight="130" Margin="0,8,0,0"/>
+ </StackPanel></Border>
+ <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel>
   <TextBlock Text="{Binding [manage.title]}" FontSize="28" FontWeight="Bold"/>
   <TextBlock Text="{Binding [manage.local]}" Margin="0,8,0,18" TextWrapping="Wrap"/>
   <Border Background="White" CornerRadius="12" Padding="18" Margin="0,0,0,16"><StackPanel>
@@ -16,16 +24,25 @@
     <Button x:Name="StopServiceButton" Content="{Binding [manage.stop]}" Click="Stop_Click" Padding="14,8" Margin="0,0,8,0"/>
     <Button Content="{Binding [manage.refresh]}" Click="Refresh_Click" Padding="14,8"/>
    </WrapPanel>
+   <TextBlock Text="{Binding [admin.controlHint]}" TextWrapping="Wrap" Margin="0,10,0,0"/>
   </StackPanel></Border>
   <Border Background="White" CornerRadius="12" Padding="18"><StackPanel>
    <TextBlock Text="{Binding [manage.source]}"/>
    <TextBox x:Name="SourceBox" Margin="0,5,0,12" Padding="8"/>
    <TextBlock Text="{Binding [manage.database]}"/>
-   <DockPanel Margin="0,5,0,12"><Button DockPanel.Dock="Right" Content="{Binding [manage.browse]}" Click="Browse_Click" Margin="8,0,0,0" Padding="12,6"/><TextBox x:Name="DatabaseBox" Padding="8"/></DockPanel>
+   <DockPanel Margin="0,5,0,12"><Button x:Name="DatabaseBrowseButton" DockPanel.Dock="Right" Content="{Binding [manage.browse]}" Click="Browse_Click" Margin="8,0,0,0" Padding="12,6"/><TextBox x:Name="DatabaseBox" Padding="8"/></DockPanel>
    <TextBlock Text="{Binding [manage.acquireHelp]}" TextWrapping="Wrap" Margin="0,0,0,12"/>
    <Button x:Name="AcquireButton" Content="{Binding [manage.acquire]}" Click="Acquire_Click" HorizontalAlignment="Left" Padding="18,10"/>
+   <StackPanel x:Name="OperationsPanel" Margin="0,18,0,0" Visibility="Collapsed">
+    <TextBlock Text="{Binding [admin.accountHint]}" TextWrapping="Wrap"/>
+    <CheckBox x:Name="ScheduleEnabledBox" Content="{Binding [admin.scheduleEnabled]}" Margin="0,10,0,4"/>
+    <TextBlock Text="{Binding [admin.dailyTime]}"/>
+    <TextBox x:Name="DailyTimeBox" Text="13:00" Padding="8" Margin="0,4,0,8"/>
+    <CheckBox x:Name="AutomaticUpdatesBox" Content="{Binding [admin.autoUpdates]}" Margin="0,4,0,8"/>
+    <ComboBox x:Name="UpdateChannelBox" SelectedIndex="0" Margin="0,0,0,8"><ComboBoxItem Tag="stable" Content="{Binding [admin.stable]}"/><ComboBoxItem Tag="preview" Content="{Binding [admin.preview]}"/></ComboBox>
+    <Button Content="{Binding [admin.save]}" Click="SaveOperations_Click" HorizontalAlignment="Left" Padding="12,6"/>
+   </StackPanel>
+   <Button Content="{Binding [admin.checkUpdates]}" Click="CheckUpdates_Click" HorizontalAlignment="Left" Padding="12,6" Margin="0,12,0,0"/>
   </StackPanel></Border>
-  <TextBlock x:Name="OperationText" TextWrapping="Wrap" Margin="0,16,0,0"/>
-  <TextBox x:Name="ResultBox" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" MaxHeight="180" Margin="0,10,0,0" Padding="8"/>
- </StackPanel></ScrollViewer>
+ </StackPanel></ScrollViewer></DockPanel>
 </Window>

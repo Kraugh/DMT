@@ -1,6 +1,6 @@
 # Recover DMT without the original VM
 
-The source repository is the authoritative development handoff. It includes product code, WPF setup, web assets, language packs, branding, design ADRs, deployment helpers, tests and unfinished-work documentation. Read [STATUS.md](STATUS.md) first: the physical-PC installer is currently blocked.
+The source repository is the authoritative development handoff. It includes product code, WPF setup, web assets, language packs, branding, design ADRs, deployment helpers, tests and unfinished-work documentation. Read [STATUS.md](STATUS.md) first: the original 0.2 pilot succeeded, while the new server-suite upgrade still needs deployment acceptance.
 
 ## Obtain the project
 
@@ -24,7 +24,7 @@ node .\tests\report-text.test.cjs
 pwsh -NoProfile -File .\tests\Test-Pdf24Cleanup.ps1
 pwsh -NoProfile -File .\tests\Test-CiscoVpnRemoval.ps1
 pwsh -NoProfile -File .\scripts\Build-LocalInstaller.ps1 -OutputDirectory .\build\package
-dotnet .\build\verification\bin\DMT.Setup.Tests\release\DMT.Setup.Tests.dll .\build\package\payload\service\DMT.Web.exe .\build\package\payload\service\caddy.exe
+dotnet .\build\verification\bin\DMT.Setup.Tests\release\DMT.Setup.Tests.dll .\build\package\payload\service\DMT.Web.exe .\build\package\payload\service\caddy.exe .\build\package\payload\worker\DMT.Acquisition.exe
 ```
 
 The package output directory must not already exist. Keep the entire package folder, not just `DMT-Setup.exe`. It contains the manager, service, runtime, Caddy, languages, branding, instructions and SHA-256 payload manifest. No separate .NET installation is required by the published programs. Do not treat package verification as a successful installation: see the blocked-pilot procedure in STATUS.md.

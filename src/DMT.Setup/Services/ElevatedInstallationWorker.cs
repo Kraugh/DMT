@@ -43,7 +43,9 @@ public static class ElevatedInstallationWorker
             var plan = line == null ? null : JsonSerializer.Deserialize<InstallationPlan>(line);
             if (plan == null) throw new InvalidDataException("installation_plan_missing");
             await Send("setup.install.progress.validating", 20);
-            await LocalServiceDeployment.InstallAsync(plan, (key, percent) => Send(key, percent), cancellationToken, Record);
+            if (plan.Operation == "upgrade") await LocalServiceDeployment.UpgradeAsync((key, percent) => Send(key, percent), cancellationToken, Record);
+            else if (plan.Operation == "install") await LocalServiceDeployment.InstallAsync(plan, (key, percent) => Send(key, percent), cancellationToken, Record);
+            else throw new InvalidDataException("unsupported_setup_operation");
             await Send("setup.install.progress.coreReady", 100, completed: true);
             Record("worker_completed");
             return 0;

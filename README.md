@@ -6,14 +6,14 @@
 
 **DMT** is an open-source responsive dashboard that turns versioned technical inventory snapshots produced by [Maintenance Toolkit](https://www.kraugh.it/software/maintenance-toolkit/) into a searchable, historical and administrator-friendly asset inventory.
 
-**Project status:** 0.2 development checkpoint (2026-11-17). Inventory and archiving work; physical-PC installation is blocked.
+**Project status:** 0.3 server-operations preview (2026-11-27). The 0.2 physical installer/import/archive pilot succeeded; the new multi-service upgrade still requires deployment acceptance.
 Project page: **https://www.kraugh.it/software/dmt/**
 
 ## Recover, verify and download
 
 Source, WPF setup, web UI, languages, branding, design decisions, deployment helpers and synthetic tests are in this repository. Start with [clean-PC recovery](docs/RECOVERY.md), [current status and unfinished work](docs/STATUS.md) and [roadmap](ROADMAP.md). Company reports, databases, credentials and runtime configuration are excluded.
 
-Download source through **Code > Download ZIP** or choose a checkpoint in [Releases](https://github.com/Kraugh/DMT/releases). The Windows workflow also builds a self-contained diagnostic installer artifact. The installer is **not production-ready**: its first physical-PC pilot stalled at directory creation. Read STATUS.md before trying it.
+Download source through **Code > Download ZIP** or choose a checkpoint in [Releases](https://github.com/Kraugh/DMT/releases). The Windows workflow also builds a self-contained diagnostic installer artifact. The new server suite is **not production-ready** until its Windows service/account/upgrade pilot passes. See [server operations](docs/SERVER-OPERATIONS.it.md) and STATUS.md.
 
 ## What DMT is for
 
@@ -121,3 +121,5 @@ https://www.kraugh.it/software/
 ### 0.1.0-dev.2 — Port & Listener Inspector
 
 The setup's **Network and ports** step now performs a passive local inspection of TCP listeners using the Windows IP Helper API. It does not scan the network and does not generate network traffic. For each listener DMT resolves the local binding, port, owning PID/process, Windows service(s) when available, executable path when accessible, and classifies exposure as loopback-only, all interfaces, or a specific local address. The setup also proposes an available HTTPS port, preferring 8443.
+
+Garanzie Dell nel candidato di sviluppo: [funzioni, fonti e limiti](docs/WARRANTIES.it.md). Le date effettive richiedono una fonte verificata; non sono dedotte dai report MT.

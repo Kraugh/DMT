@@ -1,7 +1,7 @@
 'use strict';
 const $ = id => document.getElementById(id);
 let strings = {}, locale = 'en-US', view = 'computers', systems = [], products = [], selected = null, softwareRows = [];
-let maintenanceCases = [];
+let maintenanceCases = [], warrantyRows = [];
 let softwareQuery = '';
 let softwareReady = false;
 let generation = 0, detailGeneration = 0, startedAt = 0, loadingTimer, page = 0;
@@ -66,6 +66,8 @@ function render() {
   if (selected) $('selection-text').textContent = `${t('web.computer')}: ${selected.hostname} · ${t('web.softwareStatus')}: ${t('web.status.' + (['ok','partial','error'].includes(selected.software_status) ? selected.software_status : 'unknown'))}`;
   $('computer-count').textContent = format(systems.length); $('product-count').textContent = format(products.length);
   $('attention-count').textContent = format(maintenanceCases.length);
+  $('warranty-count').textContent = format(warrantyRows.filter(r=>['expired','due30','due60','due90'].includes(r.status)&&r.decision!=='retired').length);
+  $('warranty-unknown').textContent = t('warranty.status.unknown')+': '+format(warrantyRows.filter(r=>r.status==='unknown'&&r.decision!=='retired').length);
   $('maintenance-card').setAttribute('aria-pressed', String(view === 'maintenance'));
   $('clear-maintenance').hidden = view !== 'maintenance';
   let rows;
@@ -110,9 +112,9 @@ async function load() {
   softwareReady = false; $('exports').hidden = true;
   const requestedSoftwareQuery = params();
   try {
-    const [newSystems, newProducts, newSoftware, newMaintenance] = await Promise.all([get('/api/systems'), get('/api/products'), view === 'software' ? get('/api/software?' + requestedSoftwareQuery) : Promise.resolve([]), get('/api/maintenance')]);
+    const [newSystems, newProducts, newSoftware, newMaintenance, newWarranties] = await Promise.all([get('/api/systems'), get('/api/products'), view === 'software' ? get('/api/software?' + requestedSoftwareQuery) : Promise.resolve([]), get('/api/maintenance'), get('/api/warranties')]);
     if (request !== generation) return;
-    systems = newSystems; products = newProducts; softwareRows = newSoftware; maintenanceCases = newMaintenance; page = 0;
+    systems = newSystems; products = newProducts; softwareRows = newSoftware; maintenanceCases = newMaintenance; warrantyRows = newWarranties; page = 0;
     softwareQuery = requestedSoftwareQuery;
     softwareReady = view === 'software';
     if (selected) selected = systems.find(s => s.asset_id === selected.asset_id) ?? null;
@@ -143,14 +145,15 @@ async function openDetail(system) {
       card.append(text('span', strings[statusKey] ?? finding.status, 'status ' + (finding.status === 'error' || finding.status === 'failed' || finding.status === 'verification_failed' ? 'error' : 'partial')));
       if (finding.name) card.append(reportMessage(finding.name,'review-name'));
       if (finding.detail) card.append(reportMessage(finding.detail,'review-evidence'));
+      if(finding.detail?.includes('blocked_by_unattended_bios_policy'))card.append(text('p',t('web.review.unattendedPolicy'),'review-notice'));
       if (finding.installedVersion || finding.targetVersion) {
         const versions=document.createElement('div'); versions.className='review-versions';
         versions.append(text('span',t('web.review.installed')+': '+(finding.installedVersion ?? t('web.unknown'))), text('span',t('web.review.candidate')+': '+(finding.targetVersion ?? t('web.unknown')))); card.append(versions);
       }
       if (finding.rebootRequired === true) card.append(text('p',t('web.review.rebootPending'),'review-notice'));
       if (finding.updateCandidate) {
-        const update=text('button',t('web.review.updateNow'),'button primary'); update.type='button'; update.disabled=true; update.title=t('web.review.remoteUnavailable');
-        card.append(update,text('p',t('web.review.noRemoteReboot'),'muted'));
+        const update=text('a',t('web.review.preparePowerShell'),'button primary'); update.href=`/api/assets/${encodeURIComponent(system.asset_id)}/preflight.ps1`;
+        card.append(update,text('p',t('web.review.preflightHint'),'muted'),text('p',t('web.review.noRemoteReboot'),'muted'));
       }
       reviewPanel.append(card);
     }
@@ -175,6 +178,7 @@ async function chooseLanguage(code) {
   try { localStorage.setItem('dmt.language',locale); } catch {}
   detailGeneration++; $('detail').hidden=true; render();
 }
+$('nav-admin').addEventListener('click',()=>location.assign('/admin'));
 $('nav-computers').addEventListener('click', () => { view='computers'; generation++; render(); load(); });
 $('maintenance-card').addEventListener('click', () => { view='maintenance'; selected=null; page=0; $('computer-query').value=''; $('os-query').value=''; detailGeneration++; $('detail').hidden=true; render(); load(); });
 $('clear-maintenance').addEventListener('click', () => { view='computers'; page=0; render(); });
@@ -204,7 +208,9 @@ $('badge').addEventListener('click', async () => {
     // Hidden packs are only selected after unlocking in this session.
     const requested = preferred || navigator.language;
     const code = languages.find(p=>p.code.toLowerCase()===requested.toLowerCase())?.code || languages.find(p=>p.code.split('-')[0]===requested.split('-')[0])?.code || 'en-US';
-    await chooseLanguage(code); await load();
+    await chooseLanguage(code);
     const session=await fetch('/auth/session',{cache:'no-store'}); $('logout').hidden=!session.ok;
+    if(session.ok){const info=await session.json();$('nav-admin').hidden=!info.admin;}
+    await load();
   } catch(error) { $('feedback').append(text('pre', String(error))); console.error(error); }
 })();

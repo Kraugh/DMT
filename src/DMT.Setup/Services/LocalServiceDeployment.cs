@@ -16,7 +16,7 @@ using Microsoft.Data.Sqlite;
 
 namespace DMT.Setup.Services;
 
-public static class LocalServiceDeployment
+public static partial class LocalServiceDeployment
 {
     public static readonly string ProgramDirectory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "DMT");
     public static readonly string DataDirectory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "DMT");
@@ -33,7 +33,7 @@ public static class LocalServiceDeployment
             using var stream = File.OpenRead(source);
             if (Convert.ToHexString(SHA256.HashData(stream)) != entry.Sha256) throw new InvalidDataException("payload_hash_mismatch: " + entry.Source);
         }
-        foreach (var required in new[] { @"Service\DMT.Web.exe", @"Service\caddy.exe", @"Manager\DMT-Setup.exe" })
+        foreach (var required in new[] { @"Service\DMT.Web.exe", @"Service\caddy.exe", @"Manager\DMT-Setup.exe", @"Worker\DMT.Acquisition.exe" })
             if (!entries.Any(e => e.Destination.Equals(required, StringComparison.OrdinalIgnoreCase))) throw new InvalidDataException("required_payload_missing");
         return entries.Length;
     }
@@ -45,12 +45,13 @@ public static class LocalServiceDeployment
         if (plan.HttpsPort is < 1 or > 65535 || string.IsNullOrWhiteSpace(plan.SourceDirectory) || !Path.IsPathFullyQualified(plan.SourceDirectory)) throw new InvalidDataException("invalid_installation_plan");
         if (!Free(plan.HttpsPort)) throw new IOException("https_port_in_use");
         if (File.Exists(Path.Combine(DataDirectory, "installation-manifest.json")) || File.Exists(Path.Combine(DataDirectory, "config", "installation.json"))) throw new IOException("existing_installation_requires_upgrade");
-        if (ServiceController.GetServices().Any(s => s.ServiceName.Equals("DMT", StringComparison.OrdinalIgnoreCase))) throw new IOException("service_already_exists");
+        if (ServiceController.GetServices().Any(s => new[] { "DMT", "DMT.Control", "DMT.Acquisition" }.Contains(s.ServiceName, StringComparer.OrdinalIgnoreCase))) throw new IOException("service_already_exists");
         VerifyPayload(AppContext.BaseDirectory);
         var payload = JsonSerializer.Deserialize<PayloadEntry[]>(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "payload-manifest.json"))) ?? throw new InvalidDataException("payload_manifest_missing");
         if (payload.Length == 0) throw new InvalidDataException("empty_payload");
         var createdFiles = new List<string>(); var createdDirectories = new List<string>();
         var serviceCreated = false; string? trustedThumbprint = null;
+        var extraServices = new List<string>();
         void DirectoryNew(string path)
         {
             diagnostic?.Invoke("directory_check " + path);
@@ -95,7 +96,7 @@ public static class LocalServiceDeployment
                 using var check = input.CreateCommand(); check.CommandText = "PRAGMA integrity_check";
                 if ((string?)check.ExecuteScalar() != "ok") throw new InvalidDataException("migration_database_corrupt");
                 check.CommandText = "PRAGMA user_version";
-                if (Convert.ToInt32(check.ExecuteScalar()) != 1) throw new InvalidDataException("migration_schema_not_supported");
+                if (Convert.ToInt32(check.ExecuteScalar()) is not (1 or 2)) throw new InvalidDataException("migration_schema_not_supported");
                 check.CommandText = "PRAGMA foreign_key_check";
                 using (var rows = check.ExecuteReader()) if (rows.Read()) throw new InvalidDataException("migration_foreign_key_error");
                 diagnostic?.Invoke("migration_backup_begin"); input.BackupDatabase(output);
@@ -129,8 +130,11 @@ public static class LocalServiceDeployment
             await ScAsync(["create", "DMT", "binPath=", $"\"{serviceExecutable}\" --Dmt:RuntimeConfig=\"{runtimePath}\"", "start=", "auto", "obj=", @"NT AUTHORITY\LocalService", "DisplayName=", "Dashboard Maintenance Toolkit"], cancellationToken);
             serviceCreated = true;
             await ScAsync(["failure", "DMT", "reset=", "86400", "actions=", "restart/10000/restart/30000/restart/60000"], cancellationToken);
+            await ConfigureSuiteAsync(database, plan.SourceDirectory, plan.HttpsPort, backendPort, instance,
+                createdFiles, createdDirectories, extraServices, cancellationToken);
             using (var service = new ServiceController("DMT"))
             { service.Start(); await Task.Run(() => service.WaitForStatus(ServiceControllerStatus.Running, TimeSpan.FromSeconds(60)), cancellationToken); }
+            await StartServiceAsync("DMT.Control", cancellationToken);
             await progress("setup.install.progress.certificate", 80);
             var rootPath = Path.Combine(DataDirectory, "caddy", "caddy", "pki", "authorities", "local", "root.crt");
             var deadline = DateTime.UtcNow.AddSeconds(60);
@@ -156,12 +160,16 @@ public static class LocalServiceDeployment
             foreach (var file in createdFiles) manifest.Resources.Add(new() { Type = "file", Identifier = file, CreatedByDmt = true, ManagedByDmt = true,
                 RemovalPolicy = file == database ? ManagedResourceRemovalPolicy.Preserve : ManagedResourceRemovalPolicy.Remove });
             manifest.Resources.Add(new() { Type = "service", Identifier = "DMT", CreatedByDmt = true, ManagedByDmt = true });
+            foreach (var name in extraServices) manifest.Resources.Add(new() { Type = "service", Identifier = name, CreatedByDmt = true, ManagedByDmt = true });
             manifest.Resources.Add(new() { Type = "root-certificate", Identifier = certificate.Thumbprint, CreatedByDmt = trustedThumbprint != null, ManagedByDmt = trustedThumbprint != null });
             WriteNew(Path.Combine(DataDirectory, "installation-manifest.json"), manifest);
+            await StartServiceAsync("DMT.Acquisition", cancellationToken);
         }
         catch
         {
             diagnostic?.Invoke("rollback_begin");
+            foreach (var name in extraServices.AsEnumerable().Reverse())
+            { try { await StopServiceAsync(name, CancellationToken.None); await ScAsync(["delete", name], CancellationToken.None); } catch { } }
             if (serviceCreated)
             {
                 try { using var service = new ServiceController("DMT"); if (service.Status != ServiceControllerStatus.Stopped) { service.Stop(); service.WaitForStatus(ServiceControllerStatus.Stopped, TimeSpan.FromSeconds(30)); } } catch { }
@@ -192,13 +200,14 @@ public static class LocalServiceDeployment
     }
     private static bool Free(int port)
     { try { var listener = new TcpListener(IPAddress.Loopback, port); listener.Start(); listener.Stop(); return true; } catch (SocketException) { return false; } }
-    private static void Protect(string path, bool serviceWrite = false, bool usersRead = false)
+    private static void Protect(string path, bool serviceWrite = false, bool usersRead = false, bool networkRead = false, bool networkWrite = false)
     {
         var acl = new DirectorySecurity(); acl.SetAccessRuleProtection(true, false);
         void Add(string sid, FileSystemRights rights) => acl.AddAccessRule(new FileSystemAccessRule(new SecurityIdentifier(sid), rights, InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit, PropagationFlags.None, AccessControlType.Allow));
         Add("S-1-5-18", FileSystemRights.FullControl); Add("S-1-5-32-544", FileSystemRights.FullControl);
         Add("S-1-5-19", serviceWrite ? FileSystemRights.Modify : FileSystemRights.ReadAndExecute);
         if (usersRead) Add("S-1-5-32-545", FileSystemRights.ReadAndExecute);
+        if (networkRead || networkWrite) Add("S-1-5-20", networkWrite ? FileSystemRights.Modify : FileSystemRights.ReadAndExecute);
         new DirectoryInfo(path).SetAccessControl(acl);
     }
     private static async Task ScAsync(string[] arguments, CancellationToken token)

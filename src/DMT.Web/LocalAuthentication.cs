@@ -14,7 +14,7 @@ public static class LocalAuthentication
 {
     public static void Configure(WebApplicationBuilder builder)
     {
-        var keyDirectory = Path.Combine(Path.GetDirectoryName(builder.Configuration["Dmt:Database"])!, "keys");
+        var keyDirectory = builder.Configuration["Dmt:KeysDirectory"] ?? Path.Combine(Path.GetDirectoryName(builder.Configuration["Dmt:Database"])!, "keys");
         var protection = builder.Services.AddDataProtection().SetApplicationName("DMT").PersistKeysToFileSystem(new DirectoryInfo(keyDirectory));
         if (OperatingSystem.IsWindows()) protection.ProtectKeysWithDpapi(protectToLocalMachine: true);
         builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie(options =>
@@ -46,8 +46,8 @@ public static class LocalAuthentication
     }
     public static void Map(WebApplication app, string credentialsPath)
     {
-        var credentials = JsonSerializer.Deserialize<LocalAdminCredential>(File.ReadAllText(credentialsPath)) ?? throw new InvalidDataException("admin_credentials_missing");
-        app.MapGet("/auth/session", () => Results.Ok(new { enabled = true }));
+        _ = JsonSerializer.Deserialize<LocalAdminCredential>(File.ReadAllText(credentialsPath)) ?? throw new InvalidDataException("admin_credentials_missing");
+        app.MapGet("/auth/session", () => Results.Ok(new { enabled = true, admin = app.Configuration["Dmt:Role"] == "control" }));
         app.MapGet("/login", () => Results.File(Path.Combine(AppContext.BaseDirectory, "wwwroot", "login.html"), "text/html; charset=utf-8"));
         app.MapGet("/login.js", () => Results.File(Path.Combine(AppContext.BaseDirectory, "wwwroot", "login.js"), "text/javascript; charset=utf-8"));
         app.MapGet("/auth/token", (HttpContext context, IAntiforgery antiforgery) => Results.Ok(new { token = antiforgery.GetAndStoreTokens(context).RequestToken }));
@@ -57,6 +57,7 @@ public static class LocalAuthentication
             if (context.Request.ContentLength is > 8192) return Results.BadRequest();
             LoginRequest? request;
             try { request = await context.Request.ReadFromJsonAsync<LoginRequest>(); } catch (JsonException) { return Results.BadRequest(); }
+            var credentials = JsonSerializer.Deserialize<LocalAdminCredential>(File.ReadAllText(credentialsPath)) ?? throw new InvalidDataException("admin_credentials_missing");
             if (request == null || !credentials.Verify(request.Username ?? "", request.Password ?? "")) return Results.Unauthorized();
             await context.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme,
                 new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Name, credentials.Username), new Claim("dmt_stamp", Stamp(credentials))], CookieAuthenticationDefaults.AuthenticationScheme)));

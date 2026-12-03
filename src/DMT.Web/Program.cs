@@ -10,12 +10,18 @@ if (builder.Configuration["Dmt:RuntimeConfig"] is { } runtimePath)
     var runtime = JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(runtimePath)) ?? throw new InvalidDataException("runtime_configuration_missing");
     builder.Configuration.AddInMemoryCollection(runtime.Select(p => new KeyValuePair<string, string?>(p.Key, p.Value)));
 }
-builder.Services.AddWindowsService(options => options.ServiceName = "DMT");
+var control = builder.Configuration["Dmt:Role"] == "control";
+builder.Services.AddWindowsService(options => options.ServiceName = control ? "DMT.Control" : "DMT");
 var installed = builder.Configuration.GetValue("Dmt:Installed", false);
 if (installed)
 {
     DMT.Web.LocalAuthentication.Configure(builder);
     if (builder.Configuration.GetValue("Dmt:CaddyEnabled", true)) builder.Services.AddHostedService<DMT.Web.CaddyService>();
+    if (control)
+    {
+        builder.Services.AddSingleton(new OperationsStore(builder.Configuration["Dmt:OperationsRoot"] ?? throw new InvalidDataException("operations_root_required")));
+        builder.Services.AddHostedService<DMT.Web.UpdateCheckService>();
+    }
 }
 var database = builder.Configuration["Dmt:Database"] ?? Path.Combine("data", "dmt.sqlite");
 var tenant = builder.Configuration["Dmt:Tenant"] ?? "local";
@@ -126,13 +132,17 @@ if (installed)
         await next(context);
     });
     DMT.Web.LocalAuthentication.Map(app, builder.Configuration["Dmt:AdminFile"] ?? throw new InvalidDataException("admin_file_required"));
+    if (control) DMT.Web.AdminEndpoints.Map(app, app.Services.GetRequiredService<OperationsStore>(), builder.Configuration["Dmt:AdminFile"]!);
+    if (control) app.MapGet("/admin", () => Results.File(Path.Combine(AppContext.BaseDirectory, "wwwroot", "admin.html"), "text/html; charset=utf-8")).RequireAuthorization();
 }
 var languages = new LanguageCatalog(Path.Combine(AppContext.BaseDirectory, "languages"));
 app.MapGet("/", () => Results.File(Path.Combine(AppContext.BaseDirectory, "wwwroot", "index.html"), "text/html; charset=utf-8"));
 app.MapGet("/app.css", () => Results.File(Path.Combine(AppContext.BaseDirectory, "wwwroot", "app.css"), "text/css; charset=utf-8"));
 app.MapGet("/app.js", () => Results.File(Path.Combine(AppContext.BaseDirectory, "wwwroot", "app.js"), "text/javascript; charset=utf-8"));
+app.MapGet("/admin.js", () => Results.File(Path.Combine(AppContext.BaseDirectory, "wwwroot", "admin.js"), "text/javascript; charset=utf-8"));
 app.MapGet("/report-text.js", () => Results.File(Path.Combine(AppContext.BaseDirectory, "wwwroot", "report-text.js"), "text/javascript; charset=utf-8"));
 app.MapGet("/logo.png", () => Results.File(Path.Combine(AppContext.BaseDirectory, "assets", "dmt-logo.png"), "image/png"));
+app.MapGet("/favicon.ico", () => Results.File(Path.Combine(AppContext.BaseDirectory, "assets", "favicon.ico"), "image/x-icon"));
 app.MapGet("/api/languages", () => languages.Visible);
 app.MapGet("/api/languages/{code}", (string code) => languages.Get(code));
 app.MapGet("/api/systems", (string? site, string? name, string? asset) => store.Systems(tenant, site, name, asset));
@@ -142,6 +152,13 @@ app.MapGet("/api/assets/{asset}/history", (string asset) => store.History(tenant
 app.MapGet("/api/maintenance", () => store.Maintenance(tenant).Where(m => m.NeedsReview));
 app.MapGet("/api/assets/{asset}/maintenance", (string asset) =>
     store.Maintenance(tenant, asset).FirstOrDefault() is { } review ? Results.Ok(review) : Results.NotFound());
+app.MapGet("/api/assets/{asset}/preflight.ps1", (string asset) =>
+{
+    var system = store.Systems(tenant, asset: asset).FirstOrDefault();
+    if (system == null) return Results.NotFound();
+    try { return Results.File(Encoding.UTF8.GetBytes(RemotePreflight.PowerShell((string)system["hostname"]!)), "text/plain; charset=utf-8", "DMT-preflight.ps1"); }
+    catch (InvalidDataException) { return Results.BadRequest(); }
+});
 app.MapGet("/api/import-attempts", () => store.Attempts(tenant));
 app.MapGet("/api/software.csv", (string? site, string? name, string? publisher, string? version, string? asset) =>
 {
@@ -161,4 +178,5 @@ app.MapGet("/api/software-computers.csv", (string? site, string? name, string? p
     var output = SoftwareExports.ComputerVersions(store.Software(tenant, site, name, publisher, version, asset));
     return Results.File(Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(output)).ToArray(), "text/csv; charset=utf-8", "DMT-computer-versions.csv");
 });
+DMT.Web.WarrantyEndpoints.Map(app, store, tenant, installed, control);
 app.Run();

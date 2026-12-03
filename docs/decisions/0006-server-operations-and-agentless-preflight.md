@@ -1,0 +1,13 @@
+# ADR 0006 — Server operations and agentless preflight (2026-11-27)
+
+The physical 0.2 pilot successfully installed, authenticated and completed import plus archive. An absent final result during that run was an in-progress verification, not demonstrated data loss. Continuous status and prominent progress remain necessary.
+
+Automatic acquisition must run on a server without logged-on users. Therefore it belongs to a dedicated Windows service with an explicit Windows identity and source-share permissions, not an interactive-user Task Scheduler token. One durable queue is shared by the native app and authenticated web administration. Daily server-local scheduling, downtime catch-up, bounded retry, exclusive worker/database locks and honest pending/running/terminal states prevent duplicate or false-success operations.
+
+The web inventory service cannot start itself after being stopped and must not silently gain unrestricted SCM privileges. A separate localhost-only authenticated control service keeps administration/Caddy available and exposes only fixed DMT operations. LocalSystem control, LocalService inventory and NetworkService acquisition have separate responsibilities; configuration, credentials, keys, queue and database permissions are explicit. NetworkService's outbound machine identity must be authorized on SMB or replaced with an administrator-configured service identity/gMSA. No domain passwords are stored in the UI.
+
+Upgrade from a protected, owned installation is separate from first install. Preserve existing paths/password/port/CA/identities, make a consistent private backup, reject concurrent acquisition and unmanaged collisions, and verify HTTPS before restarting acquisition. This candidate changes no SQLite schema. Rollback preserves accepted inventory rather than blindly restoring an older database. Real SCM/ACL/SMB/pilot testing remains a deployment acceptance condition.
+
+GitHub releases are the update source; stable is the default channel, prereleases are explicit opt-in, drafts/downgrades are excluded. Version checks and canonical release/download offers do not imply silent installation. Package integrity, native elevation/backup and a future signing/hardening review remain distinct responsibilities.
+
+The user clarified that an endpoint DMT agent is **not required** for BIOS/GPU work. This supersedes ADR 0005's preferred future-agent direction, without authorizing any endpoint execution. Prefer existing PowerShell/WinRM or a separately designed MT capability. The implemented control only prepares a fixed read-only preflight script with safely validated hostnames; no remote update transport, BIOS/driver execution or reboot is claimed.

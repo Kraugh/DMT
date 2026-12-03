@@ -2,6 +2,7 @@ namespace DMT.Setup.Models;
 
 public sealed class InstallationPlan
 {
+    public string Operation { get; init; } = "install";
     public int HttpsPort { get; init; }
     public string AccessMode { get; init; } = "local";
     public string? AccessAddress { get; init; }

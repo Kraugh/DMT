@@ -2,6 +2,21 @@
 
 This roadmap records the current direction of **DMT — Dashboard Maintenance Toolkit**. It is intentionally practical and may evolve as real deployments and performance tests provide evidence.
 
+## Server-operations preview — 2026-11-27
+
+- [x] Physical 0.2 installer and explicit import/archive pilot confirmed by the operator.
+- [x] Implement durable acquisition status/phase heartbeat and distinguish requests from completed runs.
+- [x] Implement localhost Admin, service control and shared settings/password functions.
+- [x] Implement independent acquisition service, daily server-local schedule, catch-up, retry and queue coalescing without an interactive user.
+- [x] Implement GitHub stable/preview release checks in app/dashboard, without silent execution.
+- [x] Implement owned-installation upgrade, private consistent backup and program/configuration rollback attempt without overwriting accepted inventory.
+- [x] Include favicon and prepare read-only PowerShell/WinRM preflight; no endpoint DMT agent required.
+- [ ] Complete real server service-account/SMB permissions and no-user-session pilot.
+- [ ] Verify actual SCM/UAC/ACL upgrade/rollback and retained HTTPS trust/history/password on the physical installation.
+- [ ] Complete signing, LAN/multi-user hardening, full uninstall and schema-changing upgrade recovery.
+
+See [server operations](docs/SERVER-OPERATIONS.it.md) and [ADR 0006](docs/decisions/0006-server-operations-and-agentless-preflight.md). Older checklists below record broader product requirements and historical boundaries.
+
 ## Recovery checkpoint — 2026-11-17
 
 Update 2026-11-27: local installer candidate `0.2.0-local.3` uses an 8-character minimum and shows separate migration-source and final ProgramData/DB database paths. Physical installation acceptance remains open.
@@ -227,3 +242,14 @@ These would materially alter the project's security model and scope and must not
 - [x] Listener selection and detected-facts detail card
 - [x] Executable metadata and embedded signing publisher when available
 - [x] First local listener knowledge base with explicit unknown state
+
+## Garanzie Dell — 3 dicembre 2026
+
+- [x] Vista dedicata, fasce 30/60/90 giorni, dati mancanti/vecchi, storico, coperture separate, CSV e Service Tag.
+- [x] Registrazione autenticata/import JSON DMT atomico, decisioni estensione/sostituzione/dismissione.
+- [x] Migrazione SQLite 1 → 2 con conservazione inventario e JSON originali; blocco del rollback a binari incompatibili.
+- [ ] Ottenere coperture reali dal fornitore/Dell: nessun account TechDirect/API attualmente disponibile.
+- [ ] Adattatore per export ufficiale effettivo / API autorizzata, rinnovo periodico e gestione degli errori del fornitore.
+- [ ] Collaudo installer su Windows con migrazione e recupero dopo errore, poi pacchetto aggiornabile pubblicabile.
+
+Dettagli e limiti: [Garanzie Dell](docs/WARRANTIES.it.md).

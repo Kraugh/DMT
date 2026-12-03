@@ -16,6 +16,8 @@ public partial class ManagementWindow : Window
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(3) };
     private bool _busy;
     private int? _httpsPort;
+    private OperationsStore? _operations;
+    private string? _queuedRequest;
     private readonly string _preferences = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DMT", "management.json");
 
     public ManagementWindow()
@@ -42,7 +44,16 @@ public partial class ManagementWindow : Window
             }
         }
         catch (Exception e) { ResultBox.Text = e.Message; }
-        RefreshStatus(); _timer.Tick += (_, _) => { if (!_busy) RefreshStatus(); }; _timer.Start();
+        var operations = new OperationsStore(LocalServiceDeployment.DataDirectory);
+        if (File.Exists(operations.SettingsFile))
+        {
+            _operations = operations; var settings = operations.Read();
+            SourceBox.Text = settings.Source; DatabaseBox.Text = settings.Database; DatabaseBox.IsReadOnly = true; DatabaseBrowseButton.IsEnabled = false;
+            ScheduleEnabledBox.IsChecked = settings.ScheduleEnabled; DailyTimeBox.Text = settings.DailyTime;
+            AutomaticUpdatesBox.IsChecked = settings.AutomaticUpdateCheck; UpdateChannelBox.SelectedIndex = settings.UpdateChannel == "preview" ? 1 : 0;
+            OperationsPanel.Visibility = Visibility.Visible;
+        }
+        RefreshStatus(); _timer.Tick += (_, _) => { if (!_busy) { RefreshStatus(); RefreshAcquisition(); } }; _timer.Start();
         Closed += (_, _) => _timer.Stop();
         Closing += (_, e) => { if (_busy) { e.Cancel = true; OperationText.Text = _strings["manage.wait"]; } };
     }
@@ -90,6 +101,11 @@ public partial class ManagementWindow : Window
                 }
                 if (action is "start" or "restart")
                 {
+                    foreach (var name in new[] { "DMT.Control", "DMT.Acquisition" })
+                    {
+                        if (recorded.Resources.Any(r=>r.Type=="service"&&r.Identifier==name&&r.ManagedByDmt))
+                        { using var component=new ServiceController(name);if(component.Status!=ServiceControllerStatus.Running){component.Start();component.WaitForStatus(ServiceControllerStatus.Running,TimeSpan.FromSeconds(45));} }
+                    }
                     service.Refresh();
                     if (service.Status != ServiceControllerStatus.Running)
                     { service.Start(); service.WaitForStatus(ServiceControllerStatus.Running, TimeSpan.FromSeconds(45)); }
@@ -163,6 +179,18 @@ public partial class ManagementWindow : Window
     private async void Acquire_Click(object sender, RoutedEventArgs e)
     {
         if (_busy) return;
+        if (_operations != null)
+        {
+            try
+            {
+                _operations.Save(_operations.Read() with { Source = SourceBox.Text.Trim() });
+                using var worker = new ServiceController("DMT.Acquisition");
+                if (worker.Status != ServiceControllerStatus.Running) { OperationText.Text = _strings["admin.workerUnavailable"]; return; }
+                _queuedRequest=_operations.Enqueue("native").Id; OperationText.Text = _strings["admin.queued"];
+            }
+            catch (Exception error) { OperationText.Text = _strings["manage.error"]; ResultBox.Text = error.Message; }
+            return;
+        }
         var source = SourceBox.Text.Trim(); var database = DatabaseBox.Text.Trim();
         if (!File.Exists(database) || !Directory.Exists(source)) { OperationText.Text = _strings["manage.pathsInvalid"]; return; }
         SetBusy(true); ResultBox.Clear(); OperationText.Text = _strings["manage.phase.import"];
@@ -183,6 +211,52 @@ public partial class ManagementWindow : Window
         }
         catch (Exception ex) { OperationText.Text = _strings["manage.error"]; ResultBox.Text = ex.Message; }
         finally { SetBusy(false); RefreshStatus(); }
+    }
+    private void SaveOperations()
+    {
+        if (_operations == null) throw new InvalidOperationException("operations_not_configured");
+        var old = _operations.Read(); var time = DailyTimeBox.Text.Trim(); var enabled = ScheduleEnabledBox.IsChecked == true;
+        _operations.Save(old with { Source = SourceBox.Text.Trim(), DailyTime = time, ScheduleEnabled = enabled,
+            ScheduleActivatedAt = old.ScheduleEnabled == enabled && old.DailyTime == time ? old.ScheduleActivatedAt : DateTimeOffset.UtcNow,
+            AutomaticUpdateCheck = AutomaticUpdatesBox.IsChecked == true, UpdateChannel = UpdateChannelBox.SelectedIndex == 1 ? "preview" : "stable" });
+    }
+    private void SaveOperations_Click(object sender, RoutedEventArgs e)
+    {
+        try { SaveOperations(); OperationText.Text = _strings["admin.saved"]; }
+        catch (Exception error) { OperationText.Text = _strings["manage.error"]; ResultBox.Text = error.Message; }
+    }
+    private void RefreshAcquisition()
+    {
+        if (_operations == null) return;
+        try
+        {
+            if(_queuedRequest != null && _operations.RequestStatus(_queuedRequest) is {} request && request.State is "completed" or "partial" or "failed" or "interrupted")
+            {OperationText.Text=_strings["admin.state."+request.State];if(request.Error!=null)ResultBox.Text=request.Error;_queuedRequest=null;}
+            var healthFile=Path.Combine(_operations.JobsDirectory,"worker.json");
+            if(File.Exists(healthFile)){using var stream=new FileStream(healthFile,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete);var health=JsonSerializer.Deserialize<WorkerHealth>(stream);WorkerIdentityText.Text=_strings["admin.workerIdentity"]+": "+health?.Identity;}
+            var latest = AcquisitionRunLog.Latest(AcquisitionWorkflow.DefaultJournalDirectory(_operations.Read().Database));
+            if (latest == null) { AcquisitionStatusText.Text = _strings["admin.noRun"]; return; }
+            AcquisitionStatusText.Text = _strings["admin.state." + latest.State] + " · " + _strings["manage.phase." + latest.Phase] + " · " + latest.Processed + " · " + (int)((latest.State=="running"?DateTimeOffset.UtcNow:latest.UpdatedAt)-latest.StartedAt).TotalSeconds + " s";
+            if (latest.Error != null) AcquisitionResultBox.Text = latest.Error + Environment.NewLine + latest.EvidenceDirectory;
+            else if (latest.State != "running" && File.Exists(Path.Combine(latest.EvidenceDirectory,"result.json")))
+            {
+                var result = JsonSerializer.Deserialize<AcquisitionResult>(File.ReadAllText(Path.Combine(latest.EvidenceDirectory,"result.json")))!;
+                AcquisitionResultBox.Text = string.Format(_strings["manage.result"],result.Import.Imported,result.Import.Duplicates,result.Import.Rejected,result.Archive?.Moved??0,result.Archive?.Blocked??0,result.EvidenceDirectory);
+            }
+        }
+        catch (Exception error) { ResultBox.Text = error.Message; }
+    }
+    private async void CheckUpdates_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            OperationText.Text = _strings["admin.checkingUpdates"];
+            var offer = await GitHubUpdates.CheckAsync(UpdateChannelBox.SelectedIndex == 1 ? "preview" : "stable");
+            OperationText.Text = offer == null ? _strings["admin.noUpdate"] : _strings["admin.updateAvailable"] + ": " + offer.Version;
+            if (offer != null && MessageBox.Show(this,_strings["admin.updateHint"],_strings["admin.updates"],MessageBoxButton.OKCancel)==MessageBoxResult.OK)
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(offer.ReleaseUrl){UseShellExecute=true});
+        }
+        catch(Exception error){OperationText.Text=_strings["admin.actionError"];ResultBox.Text=error.Message;}
     }
     private sealed record Preferences(string Database, string Source);
 }

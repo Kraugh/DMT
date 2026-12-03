@@ -3,7 +3,7 @@ using Microsoft.Data.Sqlite;
 
 namespace DMT.Inventory;
 
-public sealed class InventoryStore
+public sealed partial class InventoryStore
 {
     private readonly string connectionString;
     public InventoryStore(string path)
@@ -15,7 +15,7 @@ public sealed class InventoryStore
         Execute(connection, null, "PRAGMA journal_mode=WAL;");
         using var transaction = connection.BeginTransaction();
         var version = Convert.ToInt32(Scalar(connection, transaction, "PRAGMA user_version;"));
-        if (version > 1) throw new InvalidDataException("unsupported_database_version");
+        if (version > 2) throw new InvalidDataException("unsupported_database_version");
         if (version == 0) Execute(connection, transaction, """
             CREATE TABLE assets(tenant TEXT NOT NULL,id TEXT NOT NULL,PRIMARY KEY(tenant,id));
             CREATE TABLE identifiers(tenant TEXT NOT NULL,kind TEXT NOT NULL,value TEXT NOT NULL,asset_id TEXT NOT NULL,
@@ -37,6 +37,16 @@ public sealed class InventoryStore
               (SELECT 1 FROM snapshots newer WHERE newer.tenant=s.tenant AND newer.asset_id=s.asset_id AND
               (newer.collected_at>s.collected_at OR (newer.collected_at=s.collected_at AND newer.id>s.id)));
             PRAGMA user_version=1;
+            """);
+        if (version < 2) Execute(connection, transaction, """
+            CREATE TABLE warranty_observations(
+              tenant TEXT NOT NULL,asset_id TEXT NOT NULL,id TEXT NOT NULL,verified_at TEXT NOT NULL,
+              recorded_at TEXT NOT NULL,source TEXT NOT NULL,coverages_json TEXT NOT NULL,
+              PRIMARY KEY(tenant,asset_id,id),FOREIGN KEY(tenant,asset_id) REFERENCES assets(tenant,id));
+            CREATE INDEX ix_warranty_latest ON warranty_observations(tenant,asset_id,verified_at DESC,recorded_at DESC,id DESC);
+            CREATE TABLE warranty_decisions(tenant TEXT NOT NULL,asset_id TEXT NOT NULL,decision TEXT NOT NULL,
+              updated_at TEXT NOT NULL,PRIMARY KEY(tenant,asset_id),FOREIGN KEY(tenant,asset_id) REFERENCES assets(tenant,id));
+            PRAGMA user_version=2;
             """);
         transaction.Commit();
     }

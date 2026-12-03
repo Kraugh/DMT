@@ -1,6 +1,16 @@
-# Development checkpoint — 2026-11-17
+# DMT development status — 2026-11-27
 
 This document is a recovery handoff, not a production-readiness claim. The repository contains the implementation and synthetic verification; private inventories and machine configuration are excluded.
+
+## Server-operations preview 0.3
+
+The operator confirmed the physical 0.2 installer, dashboard/login and explicit acquisition/archive completed successfully. The earlier missing final result was an operation still verifying its archive. The original pilot-stall item below is historical; no claim is made that every Windows failure mode was reproduced.
+
+Current source adds an always-on localhost Control/Admin service, an independent acquisition Windows service with durable queue/daily scheduling/catch-up/retry, app/web settings and request/status tracking, shared password changes, GitHub release offers and an owned-installation upgrade with private backup. The favicon is included on dashboard/login pages. BIOS/GPU controls now prepare a fixed read-only PowerShell/WinRM preflight; an endpoint DMT agent is not required (ADR 0006 supersedes that direction in ADR 0005).
+
+See [server setup, identities, limits and upgrade procedure](SERVER-OPERATIONS.it.md). LocalSystem control is privileged and remains loopback-only with authentication/CSRF and fixed owned-service commands. Acquisition defaults to NetworkService; real SMB permissions and any administrator-configured service identity must be verified. No service, account or share-permission changes have been performed in the development VM.
+
+Outstanding acceptance: actual SCM/UAC/ACL upgrade/rollback, retained HTTPS trust/password/history on the physical host, source access under the service identity, manual and unattended scheduled acquisition, and admin access while inventory is stopped. Signing, LAN/multi-user hardening, complete uninstall and schema-changing upgrades are still pending. Release checks offer official downloads; silent automatic installation is not implemented.
 
 ## Local installer preferences — 2026-11-27
 
@@ -63,3 +73,7 @@ The installer currently refuses an existing installation; there is no complete u
 Run the commands in [RECOVERY.md](RECOVERY.md) and [tests/README.md](../tests/README.md). The Windows workflow repeats build, inventory tests, language parity, report-text tests, mocked GPO tests, payload verification and synthetic HTTPS/authentication/process-ownership integration. It never registers a service, changes machine certificate trust, contacts company endpoints or imports company reports.
 
 The known local test counts are 133 inventory assertions, 21 setup/runtime assertions, 19 report-text assertions, 25 PDF24 assertions and 16 Cisco assertions, plus nine-pack language parity. Passing these checks does not close the installer incident above. Open work is also tracked in [ROADMAP.md](../ROADMAP.md), [ingestion issue #1](https://github.com/Kraugh/DMT/issues/1) and [installer blocker #2](https://github.com/Kraugh/DMT/issues/2).
+
+## Garanzie Dell — 2026-12-03
+
+Vista e registrazione coperture implementate nel candidato locale: nessuna scadenza reale ancora acquisita, nessun accesso TechDirect/API disponibile. Guida: [WARRANTIES.it.md](WARRANTIES.it.md). Schema SQLite 2; 178 verifiche inventario/garanzie e 53 integrazione HTTPS superate con dati sintetici. Distribuzione installer e integrazione della fonte reale ancora da completare.

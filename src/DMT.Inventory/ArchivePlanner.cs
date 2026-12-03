@@ -43,7 +43,7 @@ public static class ArchivePlanner
         using (var version = connection.CreateCommand())
         {
             version.CommandText = "PRAGMA query_only=ON; PRAGMA user_version;";
-            if (Convert.ToInt32(version.ExecuteScalar()) != 1) throw new InvalidDataException("unsupported_database_version");
+            if (Convert.ToInt32(version.ExecuteScalar()) is not (1 or 2)) throw new InvalidDataException("unsupported_database_version");
         }
         using var transaction = connection.BeginTransaction(deferred: true);
         var evidence = new Dictionary<string, Evidence?>(StringComparer.Ordinal);

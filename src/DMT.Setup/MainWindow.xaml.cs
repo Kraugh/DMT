@@ -19,6 +19,20 @@ public partial class MainWindow : Window
             { UseShellExecute = true, Verb = "runas", WindowStyle = System.Diagnostics.ProcessWindowStyle.Hidden }); }
         catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 1223) { }
     }
+    private async void Upgrade_Click(object sender, RoutedEventArgs e)
+    {
+        if (_installationRunning) return;
+        ShowInstallationPanel(); _installationRunning = true; UpgradeButton.IsEnabled = BeginButton.IsEnabled = false;
+        InstallStatusText.Text = _localization["admin.upgradeHint"];
+        var result = await _elevatedInstallationService.RunAsync(new InstallationPlan { Operation = "upgrade" }, progress =>
+        {
+            InstallProgressBar.Value = progress.Percent;
+            InstallStatusText.Text = _localization[progress.StatusKey] + Environment.NewLine + progress.Detail;
+        });
+        _installationRunning = false; UpgradeButton.IsEnabled = true;
+        if (result.Success) { InstallProgressBar.Value = 100; InstallStatusText.Text = _localization["manage.done"]; }
+        else { InstallStatusText.Text += Environment.NewLine + _localization[result.ErrorKey ?? "manage.error"]; }
+    }
     private readonly LocalizationService _localization = new();
     private readonly PortInspectionService _portInspector = new();
     private readonly ListenerDetailService _listenerDetailService = new();
@@ -41,6 +55,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        UpgradeButton.Visibility = File.Exists(Path.Combine(LocalServiceDeployment.DataDirectory, "installation-manifest.json")) ? Visibility.Visible : Visibility.Collapsed;
         DatabaseDestinationBox.Text = LocalServiceDeployment.DatabasePath;
         SetupVersionText.Text = "DMT Setup " + (typeof(MainWindow).Assembly.GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute), false).OfType<System.Reflection.AssemblyInformationalVersionAttribute>().FirstOrDefault()?.InformationalVersion.Split('+')[0] ?? typeof(MainWindow).Assembly.GetName().Version?.ToString());
         _localization.Initialize();
@@ -107,6 +122,8 @@ public partial class MainWindow : Window
     private async void Begin_Click(object sender, RoutedEventArgs e)
     {
         if (_installationRunning) return;
+
+        if (UpgradeButton.Visibility == Visibility.Visible && !_installVisible && !_completeVisible) { Upgrade_Click(sender, e); return; }
 
         if (_completeVisible)
         {
@@ -213,7 +230,7 @@ public partial class MainWindow : Window
         InstallNav.Background = System.Windows.Media.Brushes.Transparent;
         WelcomeNav.Background = (System.Windows.Media.Brush)FindResource("PeachBrush");
         BackButton.Visibility = Visibility.Collapsed;
-        BeginButtonText.SetBinding(TextBlock.TextProperty, new System.Windows.Data.Binding("[setup.welcome.begin]"));
+        BeginButtonText.SetBinding(TextBlock.TextProperty, new System.Windows.Data.Binding(UpgradeButton.Visibility == Visibility.Visible ? "[admin.upgradeInstalled]" : "[setup.welcome.begin]"));
     }
 
     private void Back_Click(object sender, RoutedEventArgs e)

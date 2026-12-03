@@ -46,7 +46,7 @@ jobs:
         run: ./scripts/Build-LocalInstaller.ps1 -OutputDirectory ./build/package
       - name: HTTPS authentication and process ownership
         shell: pwsh
-        run: dotnet build/verification/bin/DMT.Setup.Tests/release/DMT.Setup.Tests.dll build/package/payload/service/DMT.Web.exe build/package/payload/service/caddy.exe
+        run: dotnet build/verification/bin/DMT.Setup.Tests/release/DMT.Setup.Tests.dll build/package/payload/service/DMT.Web.exe build/package/payload/service/caddy.exe build/package/payload/worker/DMT.Acquisition.exe
       - name: Verify packaged hashes without installing
         shell: pwsh
         run: |
