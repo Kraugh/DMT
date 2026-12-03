@@ -30,7 +30,7 @@ if($LASTEXITCODE -ne 0){throw 'Acquisition service publish failed'}
 Expand-Archive -LiteralPath $archive -DestinationPath (Join-Path $service 'caddy-release')
 Copy-Item -LiteralPath (Join-Path $service 'caddy-release\caddy.exe') -Destination (Join-Path $service 'caddy.exe')
 Copy-Item -LiteralPath (Join-Path $repo 'LICENSE') -Destination (Join-Path $OutputDirectory 'LICENSE-DMT.txt')
-Copy-Item -LiteralPath (Join-Path $repo 'docs\INSTALL-LOCAL.it.md') -Destination (Join-Path $OutputDirectory 'LEGGIMI.md')
+Copy-Item -LiteralPath (Join-Path $repo 'docs\SERVER-OPERATIONS.it.md') -Destination (Join-Path $OutputDirectory 'LEGGIMI.md')
 Copy-Item -LiteralPath (Join-Path $repo 'docs\STATUS.md') -Destination (Join-Path $OutputDirectory 'STATUS.md')
 Copy-Item -LiteralPath (Join-Path $repo 'scripts\Get-DmtInstallationDiagnostics.ps1') -Destination (Join-Path $OutputDirectory 'Get-DmtInstallationDiagnostics.ps1')
 Copy-Item -LiteralPath (Join-Path $repo 'scripts\Backup-DmtInstallation.ps1') -Destination (Join-Path $OutputDirectory 'Backup-DmtInstallation.ps1')

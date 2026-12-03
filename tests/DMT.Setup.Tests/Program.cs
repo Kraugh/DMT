@@ -32,6 +32,7 @@ var testFailed = true;
 try
 {
     await UpdateCheckTests.RunAsync(folder,Check);
+    await InstallationReadinessTests.RunAsync(Check);
     if(args.Length>2)await WorkerIntegrationTests.RunAsync(args[2],folder,Check);
     Check(LocalServiceDeployment.Contained(folder, @"Service\app.exe").StartsWith(folder), "payload_containment");
     foreach (var path in new[] { @"..\escape.exe", @"C:\escape.exe" })
@@ -93,6 +94,8 @@ try
         await Task.Delay(200);
     }
     Check(loginPage?.StatusCode == HttpStatusCode.OK, "real_caddy_https_login_page: " + loginPage?.StatusCode); loginPage?.Dispose();
+    await LocalServiceDeployment.WaitForReadyAsync(client,new Uri($"https://localhost:{https}"),"synthetic-test",GitHubUpdates.CurrentVersion,CancellationToken.None);
+    Check(true,"login_and_inventory_readiness_through_real_https");
     Check((await client.GetAsync("/api/systems")).StatusCode == HttpStatusCode.Unauthorized, "inventory_api_requires_login");
     Check((await client.GetAsync("/api/admin/status")).StatusCode==HttpStatusCode.Unauthorized,"admin_requires_authentication");
     Check((await client.GetAsync("/api/warranties")).StatusCode==HttpStatusCode.Unauthorized,"warranties_require_login");
@@ -140,6 +143,7 @@ try
     Check((await Post("/auth/login",new{username="test-admin",password="Eight123"})).StatusCode==HttpStatusCode.OK,"new_password_works_without_host_restart");
     inventoryBackend.Kill(entireProcessTree:true);await inventoryBackend.WaitForExitAsync();
     Check((await client.GetAsync("/api/systems")).StatusCode==HttpStatusCode.BadGateway,"stopped_inventory_reports_unavailable");
+    Check((await client.GetAsync("/health/inventory")).StatusCode==HttpStatusCode.BadGateway,"readiness_probes_inventory_not_control");
     Check((await client.GetAsync("/api/admin/status")).StatusCode==HttpStatusCode.OK,"administration_survives_stopped_inventory");
     backend.Kill(entireProcessTree: false); await backend.WaitForExitAsync();
     var childStopped = false;

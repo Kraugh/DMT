@@ -69,7 +69,7 @@ public static partial class LocalServiceDeployment
             await ScAsync(["failure",service.Name,"reset=","86400","actions=","restart/10000/restart/30000/restart/60000"],cancellationToken);
         }
     }
-    public static string ServerCaddyConfiguration(int httpsPort,int inventoryPort,int controlPort) => $"{{\n admin off\n auto_https disable_redirects\n skip_install_trust\n}}\nhttps://localhost:{httpsPort} {{\n bind 127.0.0.1\n tls internal\n route {{\n  @inventory path /api/systems /api/software* /api/products /api/assets/* /api/maintenance /api/import-attempts /api/warranties* /api/warranty-tags.csv\n  reverse_proxy @inventory 127.0.0.1:{inventoryPort}\n  reverse_proxy 127.0.0.1:{controlPort}\n }}\n}}\n";
+    public static string ServerCaddyConfiguration(int httpsPort,int inventoryPort,int controlPort) => $"{{\n admin off\n auto_https disable_redirects\n skip_install_trust\n}}\nhttps://localhost:{httpsPort} {{\n bind 127.0.0.1\n tls internal\n route {{\n  @inventory path /health/inventory /api/systems /api/software* /api/products /api/assets/* /api/maintenance /api/import-attempts /api/warranties* /api/warranty-tags.csv\n  reverse_proxy @inventory 127.0.0.1:{inventoryPort}\n  reverse_proxy 127.0.0.1:{controlPort}\n }}\n}}\n";
 
     private static async Task StartServiceAsync(string name, CancellationToken cancellationToken)
     {

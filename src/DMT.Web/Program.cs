@@ -135,6 +135,7 @@ if (installed)
     if (control) DMT.Web.AdminEndpoints.Map(app, app.Services.GetRequiredService<OperationsStore>(), builder.Configuration["Dmt:AdminFile"]!);
     if (control) app.MapGet("/admin", () => Results.File(Path.Combine(AppContext.BaseDirectory, "wwwroot", "admin.html"), "text/html; charset=utf-8")).RequireAuthorization();
 }
+app.MapGet("/health/inventory", () => Results.Ok(new { version = GitHubUpdates.CurrentVersion }));
 var languages = new LanguageCatalog(Path.Combine(AppContext.BaseDirectory, "languages"));
 app.MapGet("/", () => Results.File(Path.Combine(AppContext.BaseDirectory, "wwwroot", "index.html"), "text/html; charset=utf-8"));
 app.MapGet("/app.css", () => Results.File(Path.Combine(AppContext.BaseDirectory, "wwwroot", "app.css"), "text/css; charset=utf-8"));

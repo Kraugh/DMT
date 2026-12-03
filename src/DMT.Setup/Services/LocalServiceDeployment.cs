@@ -147,9 +147,8 @@ public static partial class LocalServiceDeployment
                 { roots.Add(certificate); trustedThumbprint = certificate.Thumbprint; }
             }
             await progress("setup.install.progress.health", 90);
-            using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
-            using var response = await client.GetAsync($"https://localhost:{plan.HttpsPort}/login", cancellationToken);
-            if (!response.IsSuccessStatusCode || !response.Headers.TryGetValues("X-DMT-Instance", out var values) || !values.Contains(instance)) throw new IOException("installed_https_health_check_failed");
+            using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(5) };
+            await WaitForReadyAsync(client,new Uri($"https://localhost:{plan.HttpsPort}"),instance,GitHubUpdates.CurrentVersion,cancellationToken);
             var manager = Path.Combine(ProgramDirectory, "Manager", "DMT-Setup.exe");
             var menu = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonPrograms), "DMT"); DirectoryNew(menu);
             var shortcutPath = Path.Combine(menu, "DMT.lnk");

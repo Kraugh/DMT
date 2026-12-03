@@ -91,9 +91,8 @@ public static partial class LocalServiceDeployment
                 await ConfigureSuiteAsync(database,source,https,inventoryPort,instance,tracked,createdDirectories,newServices,cancellationToken);
                 foreach(var name in new[]{"DMT","DMT.Control"}) await StartServiceAsync(name,cancellationToken);
                 await progress("setup.install.progress.health",90);
-                using var client=new HttpClient{Timeout=TimeSpan.FromSeconds(15)};
-                using var response=await client.GetAsync($"https://localhost:{https}/login",cancellationToken);
-                if(!response.IsSuccessStatusCode||!response.Headers.TryGetValues("X-DMT-Instance",out var values)||!values.Contains(instance))throw new IOException("upgraded_https_health_check_failed");
+                using var client=new HttpClient{Timeout=TimeSpan.FromSeconds(5)};
+                await WaitForReadyAsync(client,new Uri($"https://localhost:{https}"),instance,GitHubUpdates.CurrentVersion,cancellationToken);
                 foreach(var path in tracked.Distinct(StringComparer.OrdinalIgnoreCase))if(!originalManifest.Resources.Any(r=>r.Type=="file"&&r.Identifier==path))originalManifest.Resources.Add(new(){Type="file",Identifier=path,CreatedByDmt=true,ManagedByDmt=true});
                 foreach(var name in newServices)originalManifest.Resources.Add(new(){Type="service",Identifier=name,CreatedByDmt=true,ManagedByDmt=true});
                 OperationsStore.AtomicWrite(manifestPath,originalManifest);
