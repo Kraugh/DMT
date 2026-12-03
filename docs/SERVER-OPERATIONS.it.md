@@ -75,3 +75,9 @@ La preferenza corrente è usare PowerShell/WinRM esistente o una funzione di MT 
 Il pulsante non invia un update, non installa agenti, non cambia policy MT/WinRM/firewall e non riavvia dispositivi. Il candidato del report non sostituisce la verifica attuale del produttore. Pacchetto applicabile, preflight, contatto con l'utente, gestione di BitLocker/alimentazione e collaudo del pilota restano necessari prima di implementare l'esecuzione. DMT non invierà un proprio riavvio; il comportamento del flasher del produttore va verificato separatamente.
 
 Se lo schema è già migrato, il rollback ai vecchi eseguibili viene fermato per evitare incompatibilità. Database corrente e backup precedente restano disponibili per recupero amministrativo; questo caso richiede ancora collaudo sul pilota.
+
+## Arresto durante gli aggiornamenti (preview.2)
+
+Prima di fermare i componenti, l'installer salva i tipi di avvio dei servizi gestiti in `service-start-modes.json` nel backup privato, poi li configura temporaneamente Disabled. Questo impedisce a un riavvio SCM gia' accodato di riaprire i file durante la sostituzione. Aspetta anche che i file del programma siano apribili in esclusiva. Dopo la sostituzione ripristina i tipi di avvio (incluso automatico ritardato); una configurazione originariamente Disabled viene resa avviabile soltanto per la verifica e poi riportata a Disabled. Non modifica identita' o credenziali di dominio.
+
+Se il processo elevato viene terminato brutalmente, il ripristino dei tipi di avvio puo' non essere eseguito: il JSON nel backup permette il recupero amministrativo. Non riavviare indiscriminatamente servizi dopo una migrazione fallita. Windows non consente di annullare direttamente una richiesta di riavvio SCM gia' accodata: richiede la disabilitazione del servizio. [Documentazione Microsoft](https://learn.microsoft.com/windows/win32/api/winsvc/nf-winsvc-changeserviceconfig2w).

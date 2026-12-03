@@ -42,6 +42,7 @@ try
         Check(rejected, "unsafe_payload_path");
     }
     if (args.Length < 2) throw new ArgumentException("Supply web host DLL and Caddy executable for HTTPS integration verification");
+    await CaddyShutdownTests.RunAsync(args[1],folder,Check);
     int FreePort() { var listener = new TcpListener(IPAddress.Loopback, 0); listener.Start(); var port = ((IPEndPoint)listener.LocalEndpoint).Port; listener.Stop(); return port; }
     var https = FreePort(); var http = FreePort(); while (http == https) http = FreePort();
     var inventoryHttp = FreePort(); while(inventoryHttp==http||inventoryHttp==https)inventoryHttp=FreePort();

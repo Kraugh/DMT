@@ -77,3 +77,11 @@ The known local test counts are 133 inventory assertions, 21 setup/runtime asser
 ## Garanzie Dell — 2026-12-03
 
 Vista e registrazione coperture implementate nel candidato locale: nessuna scadenza reale ancora acquisita, nessun accesso TechDirect/API disponibile. Guida: [WARRANTIES.it.md](WARRANTIES.it.md). Schema SQLite 2; 178 verifiche inventario/garanzie e 53 integrazione HTTPS superate con dati sintetici. Distribuzione installer e integrazione della fonte reale ancora da completare.
+
+## Aggiornamento 0.3.0-preview.2 — 2026-12-03
+
+Il pilota fisico 0.2 → preview.1 ha rilevato `caddy.exe` ancora in uso durante la sostituzione: il vecchio arresto poteva essere trattato come guasto e attivare il riavvio SCM durante il backup. Preview.1 e' superata per gli aggiornamenti.
+
+Preview.2 registra lo stop volontario prima di terminare Caddy; durante l'upgrade salva i tipi di avvio dei soli servizi gestiti, li tiene Disabled fino alla fine della sostituzione e attende il rilascio dei file prima delle modifiche. Ripristina i tipi di avvio originali e conserva una copia privata `service-start-modes.json` nel backup di upgrade. Non altera le azioni di recupero del servizio principale.
+
+Build senza errori/avvisi e 70 verifiche locali di integrazione: tre arresti reali di Caddy senza errore critico, rilevamento del file eseguibile occupato e rilascio dopo lo stop, HTTPS e autenticazione. La registrazione SCM e l'aggiornamento dell'installazione fisica restano da riprovare con il nuovo candidato. Nessun aggiornamento o ripristino del database aziendale e' stato eseguito dalla VM.

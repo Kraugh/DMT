@@ -56,6 +56,8 @@ public static partial class LocalServiceDeployment
             var tracked = new List<string>(); var createdDirectories = new List<string>(); var newServices = new List<string>();
             var originalFiles = new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
             var running = new List<string>();
+            var startModes = CaptureStartModes(existingServices);
+            OperationsStore.AtomicWrite(Path.Combine(backup,"service-start-modes.json"),startModes);
             await progress("setup.install.progress.validating",20);
             foreach(var name in existingServices){using var service=new ServiceController(name);if(service.Status==ServiceControllerStatus.Running)running.Add(name);}
             // No other process may acquire while the installed services/binaries are being replaced.
@@ -64,7 +66,14 @@ public static partial class LocalServiceDeployment
             var mutationStarted = false;
             try
             {
+                // SCM can queue recovery before Stop reports completion. Disabled is the
+                // documented way to prevent a queued restart while binaries are replaced.
+                foreach(var name in existingServices) await SetStartModeAsync(name,"disabled",cancellationToken);
+                diagnostic?.Invoke("upgrade_services_held_disabled");
                 foreach(var name in new[]{"DMT.Acquisition","DMT.Control","DMT"}.Where(n=>existingServices.Contains(n,StringComparer.OrdinalIgnoreCase))) await StopServiceAsync(name,cancellationToken);
+                var ownedFiles = originalManifest.Resources.Where(r=>r.Type=="file"&&r.ManagedByDmt&&r.Identifier.StartsWith(ProgramDirectory+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase)&&File.Exists(r.Identifier)).Select(r=>r.Identifier).ToArray();
+                await WaitForFilesReleasedAsync(ownedFiles,cancellationToken);
+                diagnostic?.Invoke("upgrade_owned_files_released");
                 var programFiles = originalManifest.Resources.Where(r=>r.Type=="file"&&r.ManagedByDmt&&r.Identifier.StartsWith(ProgramDirectory+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase)&&File.Exists(r.Identifier)).Select(r=>r.Identifier);
                 foreach(var file in programFiles.Concat(Directory.EnumerateFiles(config)).Append(manifestPath).Distinct(StringComparer.OrdinalIgnoreCase))
                 {
@@ -88,7 +97,8 @@ public static partial class LocalServiceDeployment
                     using var file=File.OpenRead(target);if(Convert.ToHexString(SHA256.HashData(file))!=entry.Sha256)throw new IOException("upgrade_copy_hash_mismatch");
                 }
                 await progress("setup.install.progress.service",65);
-                await ConfigureSuiteAsync(database,source,https,inventoryPort,instance,tracked,createdDirectories,newServices,cancellationToken);
+                await ConfigureSuiteAsync(database,source,https,inventoryPort,instance,tracked,createdDirectories,newServices,cancellationToken,keepExistingServicesDisabled:true);
+                await RestoreStartModesAsync(startModes,allowStart:true,cancellationToken);
                 foreach(var name in new[]{"DMT","DMT.Control"}) await StartServiceAsync(name,cancellationToken);
                 await progress("setup.install.progress.health",90);
                 using var client=new HttpClient{Timeout=TimeSpan.FromSeconds(5)};
@@ -98,6 +108,7 @@ public static partial class LocalServiceDeployment
                 OperationsStore.AtomicWrite(manifestPath,originalManifest);
                 acquisitionGate.Dispose();
                 await StartServiceAsync("DMT.Acquisition",cancellationToken);
+                await RestoreStartModesAsync(startModes,allowStart:false,cancellationToken);
                 try { diagnostic?.Invoke("upgrade_completed backup="+backup); } catch(IOException) { }
             }
             catch (Exception failure)
@@ -106,17 +117,22 @@ public static partial class LocalServiceDeployment
                 if(!mutationStarted)
                 {
                     acquisitionGate.Dispose();
+                    await RestoreStartModesAsync(startModes,allowStart:true,CancellationToken.None);
                     foreach(var name in running){try{await StartServiceAsync(name,CancellationToken.None);}catch{}}
+                    await RestoreStartModesAsync(startModes,allowStart:false,CancellationToken.None);
                     throw;
                 }
+                foreach(var name in existingServices.Concat(newServices).Distinct(StringComparer.OrdinalIgnoreCase)){try{await SetStartModeAsync(name,"disabled",CancellationToken.None);}catch{}}
                 foreach(var name in new[]{"DMT.Acquisition","DMT.Control","DMT"}){try{await StopServiceAsync(name,CancellationToken.None);}catch{}}
                 // A migrated database must never be handed back to an older executable.
                 // Preserve both the live database and its coherent pre-upgrade backup for recovery.
                 if (File.Exists(databaseBackup) && DatabaseVersion(database) != DatabaseVersion(databaseBackup))
                 {
                     acquisitionGate.Dispose();
+                    await RestoreStartModesAsync(startModes,allowStart:false,CancellationToken.None);
                     throw new IOException("upgrade_schema_changed_recovery_required backup="+backup, failure);
                 }
+                await WaitForFilesReleasedAsync(originalFiles.Keys.Where(f=>f.StartsWith(ProgramDirectory+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase)),CancellationToken.None);
                 foreach(var name in newServices){try{await ScAsync(["delete",name],CancellationToken.None);}catch{}}
                 acquisitionGate.Dispose();
                 using var rollbackGate = new FileStream(database+".acquire.lock",FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None);
@@ -125,8 +141,16 @@ public static partial class LocalServiceDeployment
                 foreach(var pair in oldAcls)new DirectoryInfo(pair.Key).SetAccessControl(pair.Value);
                 // Same schema: never overwrite newer accepted reports during rollback.
                 rollbackGate.Dispose();
+                await RestoreStartModesAsync(startModes,allowStart:true,CancellationToken.None);
                 foreach(var name in running){try{await StartServiceAsync(name,CancellationToken.None);}catch{}}
+                await RestoreStartModesAsync(startModes,allowStart:false,CancellationToken.None);
                 throw;
+            }
+            finally
+            {
+                try { await RestoreStartModesAsync(startModes,allowStart:false,CancellationToken.None); }
+                catch(Exception restoreError)
+                { try { diagnostic?.Invoke("upgrade_start_modes_restore_failed "+restoreError.Message+" backup="+backup); } catch(IOException) { } }
             }
         }
     }

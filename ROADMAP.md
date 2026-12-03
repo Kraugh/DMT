@@ -253,3 +253,10 @@ These would materially alter the project's security model and scope and must not
 - [ ] Collaudo installer su Windows con migrazione e recupero dopo errore, poi pacchetto aggiornabile pubblicabile.
 
 Dettagli e limiti: [Garanzie Dell](docs/WARRANTIES.it.md).
+
+### Pilota upgrade preview.2
+
+- [x] Correggere race di stop Caddy e impedire recovery SCM durante backup/copia.
+- [x] Rilevare file ancora occupati prima della sostituzione e salvare/ripristinare i tipi di avvio.
+- [x] Test reali del processo Caddy: tre stop volontari, nessun errore critico, rilascio dell'eseguibile.
+- [ ] Riprovare upgrade 0.2 sul PC fisico; verificare inventario/storico e acquisizione nella share con l'identita' del nuovo servizio.

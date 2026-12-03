@@ -10,7 +10,7 @@ namespace DMT.Setup.Services;
 public static partial class LocalServiceDeployment
 {
     private static async Task ConfigureSuiteAsync(string database, string source, int httpsPort, int inventoryPort, string instance,
-        List<string> files, List<string> directories, List<string> createdServices, CancellationToken cancellationToken)
+        List<string> files, List<string> directories, List<string> createdServices, CancellationToken cancellationToken, bool keepExistingServicesDisabled = false)
     {
         void DirectoryOwned(string path)
         { if (!Directory.Exists(path)) { Directory.CreateDirectory(path); directories.Add(path); } else if (File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint)) throw new IOException("reparse_suite_directory"); }
@@ -65,6 +65,7 @@ public static partial class LocalServiceDeployment
                 await ScAsync(["create",service.Name,"binPath=",image,"start=","auto","obj=",service.Account,"DisplayName=",service.Name],cancellationToken);
                 createdServices.Add(service.Name);
             }
+            else if(keepExistingServicesDisabled) await ScAsync(["config",service.Name,"binPath=",image],cancellationToken);
             else await ScAsync(["config",service.Name,"binPath=",image,"start=","auto"],cancellationToken); // Preserve custom service logon identity.
             await ScAsync(["failure",service.Name,"reset=","86400","actions=","restart/10000/restart/30000/restart/60000"],cancellationToken);
         }
