@@ -260,3 +260,12 @@ Dettagli e limiti: [Garanzie Dell](docs/WARRANTIES.it.md).
 - [x] Rilevare file ancora occupati prima della sostituzione e salvare/ripristinare i tipi di avvio.
 - [x] Test reali del processo Caddy: tre stop volontari, nessun errore critico, rilascio dell'eseguibile.
 - [ ] Riprovare upgrade 0.2 sul PC fisico; verificare inventario/storico e acquisizione nella share con l'identita' del nuovo servizio.
+
+## Aggiornamento con un pulsante — requisito del 4 dicembre 2026
+
+- [ ] App e dashboard rilevano una nuova versione e offrono **Aggiorna**; dopo il clic non sono richiesti download, estrazione ZIP, PowerShell o scelta del database.
+- [ ] Download, verifica di autenticita'/integrita', attesa dell'acquisizione corrente, backup coerente, aggiornamento e riavvio dei soli componenti DMT vengono gestiti automaticamente.
+- [ ] Conservare database operativo, storico, configurazione, porta e identita' dei servizi. Non richiedere nuove credenziali DMT e non ripristinare copie obsolete del database per mascherare errori.
+- [ ] Un processo di aggiornamento indipendente dai servizi sostituiti conserva avanzamento ed esito, anche se la dashboard perde temporaneamente la connessione; ripristino automatico della vista al termine.
+- [ ] Usare il canale privilegiato dell'installazione quando disponibile; eventuali autorizzazioni Windows necessarie non devono essere aggirate. Completare firma digitale e verifica del produttore prima della distribuzione ordinaria.
+- [ ] Verificare su pilota successo, errore/interruzione, recupero e conservazione dei nuovi dati. La preview.2 non implementa ancora questo flusso completo.
