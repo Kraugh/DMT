@@ -260,6 +260,9 @@ Dettagli e limiti: [Garanzie Dell](docs/WARRANTIES.it.md).
 - [x] Rilevare file ancora occupati prima della sostituzione e salvare/ripristinare i tipi di avvio.
 - [x] Test reali del processo Caddy: tre stop volontari, nessun errore critico, rilascio dell'eseguibile.
 - [ ] Riprovare upgrade 0.2 sul PC fisico; verificare inventario/storico e acquisizione nella share con l'identita' del nuovo servizio.
+- [x] Pilota preview.2: aggiornamento completato, versione installata confermata, tre servizi Running, percorso del database operativo conservato e lista computer visibile.
+- [ ] Completare accettazione: storico e acquisizione/archiviazione dalla share con il nuovo servizio.
+- [ ] Mostrare la versione effettivamente in esecuzione (release/prerelease) subito sotto il nome DMT, in alto a sinistra nella dashboard.
 
 ## Aggiornamento con un pulsante — requisito del 4 dicembre 2026
 
